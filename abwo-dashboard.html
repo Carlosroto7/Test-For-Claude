@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABWO Work Orders Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1d2e 0%, #16213e 100%);
+      border-bottom: 1px solid #2d3748;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #f7fafc; letter-spacing: 0.02em; }
+    header h1 span { color: #63b3ed; }
+    header .subtitle { font-size: 0.8rem; color: #718096; margin-top: 2px; }
+    .badge {
+      background: #2b6cb0;
+      color: #bee3f8;
+      font-size: 0.75rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    main { padding: 28px 32px; max-width: 1600px; margin: 0 auto; }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .kpi-card {
+      background: #1a202c;
+      border: 1px solid #2d3748;
+      border-radius: 12px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .kpi-card.blue::before  { background: linear-gradient(90deg, #3182ce, #63b3ed); }
+    .kpi-card.green::before { background: linear-gradient(90deg, #38a169, #68d391); }
+    .kpi-card.purple::before{ background: linear-gradient(90deg, #805ad5, #b794f4); }
+    .kpi-card.orange::before{ background: linear-gradient(90deg, #dd6b20, #f6ad55); }
+    .kpi-card.teal::before  { background: linear-gradient(90deg, #2c7a7b, #4fd1c5); }
+    .kpi-label { font-size: 0.72rem; color: #718096; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .kpi-value { font-size: 2rem; font-weight: 800; margin-top: 6px; line-height: 1; }
+    .kpi-card.blue  .kpi-value { color: #63b3ed; }
+    .kpi-card.green .kpi-value { color: #68d391; }
+    .kpi-card.purple .kpi-value { color: #b794f4; }
+    .kpi-card.orange .kpi-value { color: #f6ad55; }
+    .kpi-card.teal  .kpi-value { color: #4fd1c5; }
+    .kpi-sub { font-size: 0.75rem; color: #718096; margin-top: 4px; }
+
+    /* Charts row */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: #1a202c;
+      border: 1px solid #2d3748;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #a0aec0;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Tables */
+    .tables-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 900px) { .tables-grid { grid-template-columns: 1fr; } }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    thead th {
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #718096;
+      border-bottom: 1px solid #2d3748;
+      font-weight: 600;
+    }
+    thead th:not(:first-child) { text-align: right; }
+    tbody td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #1e2433;
+      color: #e2e8f0;
+      vertical-align: middle;
+    }
+    tbody td:not(:first-child) { text-align: right; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #212736; }
+
+    .rank {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px;
+      background: #2d3748;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #a0aec0;
+      margin-right: 8px;
+    }
+    .bar-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+    .mini-bar-bg { background: #2d3748; border-radius: 4px; height: 6px; width: 80px; overflow: hidden; flex-shrink: 0; }
+    .mini-bar    { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #3182ce, #63b3ed); }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .pill-green  { background: #1c4532; color: #68d391; }
+    .pill-yellow { background: #744210; color: #f6ad55; }
+    .pill-red    { background: #63171b; color: #fc8181; }
+
+    /* Recent orders */
+    .recent-table thead th:not(:first-child) { text-align: left; }
+    .recent-table tbody td:not(:first-child)  { text-align: left; }
+    .recent-table tbody td:last-child, .recent-table thead th:last-child { text-align: right; }
+
+    .section-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #4a5568;
+      margin-bottom: 12px;
+      margin-top: 4px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #4a5568;
+      font-size: 0.75rem;
+      border-top: 1px solid #1a202c;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AB<span>WO</span> Work Orders</h1>
+    <div class="subtitle">Records entered after April 2024 &nbsp;&bull;&nbsp; Data as of 2026-03-19</div>
+  </div>
+  <span class="badge">ABDatabase</span>
+</header>
+
+<main>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">4,976</div>
+      <div class="kpi-sub">May 2024 – Mar 2026</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">$1.33M</div>
+      <div class="kpi-sub">$1,327,761.50</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Avg Order Price</div>
+      <div class="kpi-value">$266.83</div>
+      <div class="kpi-sub">Per work order</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Unique Customers</div>
+      <div class="kpi-value">270</div>
+      <div class="kpi-sub">Distinct accounts</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-label">Salesmen</div>
+      <div class="kpi-value">18</div>
+      <div class="kpi-sub">Active reps</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Complete</div>
+      <div class="kpi-value">99.9%</div>
+      <div class="kpi-sub">4,971 of 4,976</div>
+    </div>
+  </div>
+
+  <!-- Monthly Chart + Priority/Status -->
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:#63b3ed"></span>Monthly Orders &amp; Revenue</div>
+      <canvas id="monthlyChart" height="100"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:#b794f4"></span>Top Salesmen by Revenue</div>
+      <canvas id="salesmenChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- Salesmen + Customers tables -->
+  <div class="tables-grid">
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:#68d391"></span>Top 10 Customers</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Orders</th>
+            <th>Revenue</th>
+          </tr>
+        </thead>
+        <tbody id="customersBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:#f6ad55"></span>Top 10 Styles</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Style</th>
+            <th>Orders</th>
+            <th>Revenue</th>
+          </tr>
+        </thead>
+        <tbody id="stylesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Orders -->
+  <div class="card">
+    <div class="card-title"><span class="dot" style="background:#fc8181"></span>Recent Work Orders (Latest 20)</div>
+    <div style="overflow-x:auto">
+      <table class="recent-table">
+        <thead>
+          <tr>
+            <th>WO #</th>
+            <th>Date Entered</th>
+            <th>Entered By</th>
+            <th>Customer</th>
+            <th>PO</th>
+            <th>Style</th>
+            <th>Salesman</th>
+            <th>Est. Ship</th>
+            <th>Priority</th>
+            <th>Price</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="recentBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer>ABWO Dashboard &mdash; ABDatabase on SQLSRVR\MSSQLSERVER01 &mdash; Generated 2026-03-19</footer>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+
+const monthly = [
+  { m:'May 24',  orders:86,  rev:23377 },
+  { m:'Jun 24',  orders:188, rev:55488 },
+  { m:'Jul 24',  orders:140, rev:42620 },
+  { m:'Aug 24',  orders:92,  rev:28123 },
+  { m:'Sep 24',  orders:78,  rev:22057 },
+  { m:'Oct 24',  orders:261, rev:81612 },
+  { m:'Nov 24',  orders:109, rev:35215 },
+  { m:'Dec 24',  orders:96,  rev:32075 },
+  { m:'Jan 25',  orders:244, rev:74098 },
+  { m:'Feb 25',  orders:196, rev:62234 },
+  { m:'Mar 25',  orders:173, rev:58399 },
+  { m:'Apr 25',  orders:226, rev:71497 },
+  { m:'May 25',  orders:287, rev:99124 },
+  { m:'Jun 25',  orders:301, rev:69314 },
+  { m:'Jul 25',  orders:230, rev:43141 },
+  { m:'Aug 25',  orders:277, rev:63857 },
+  { m:'Sep 25',  orders:390, rev:92728 },
+  { m:'Oct 25',  orders:208, rev:49282 },
+  { m:'Nov 25',  orders:304, rev:75594 },
+  { m:'Dec 25',  orders:140, rev:28565 },
+  { m:'Jan 26',  orders:383, rev:83330.5 },
+  { m:'Feb 26',  orders:369, rev:96621 },
+  { m:'Mar 26',  orders:198, rev:39410 },
+];
+
+const salesmen = [
+  { name:'Doc Watson',    orders:686, rev:223258 },
+  { name:'Scott Tucker',  orders:667, rev:203456 },
+  { name:'Lynn Stoneman', orders:560, rev:174644 },
+  { name:'House Acct',    orders:494, rev:165182 },
+  { name:'Joe Martin',    orders:413, rev:134469 },
+  { name:'(unassigned)',  orders:1211,rev:120312.5 },
+  { name:'Carrol Crosby', orders:271, rev:90282 },
+  { name:'George Patton', orders:257, rev:85901 },
+  { name:'No Rep',        orders:143, rev:46325 },
+  { name:'Gerald Adame',  orders:128, rev:38921 },
+];
+
+const customers = [
+  { name:'Repairs Special Order - Mercedes TX',   orders:690, rev:95927.5 },
+  { name:'Saddle Rags - Stephenville TX',          orders:194, rev:51455 },
+  { name:'Outpost Western Store - Manhattan KS',   orders:166, rev:34095 },
+  { name:'Davis Tradin\' Company - Harrisburg IL', orders:152, rev:44870 },
+  { name:'Kleinschmidts - Higginsville MO',        orders:152, rev:44632 },
+  { name:'Nigro\'s Western Store #1 - Kansas City',orders:143, rev:42811 },
+  { name:'Crazy House - Reno TX',                  orders:133, rev:30368 },
+  { name:'Dollar Western Wear - Lubbock TX',       orders:133, rev:54344 },
+  { name:'Shoe And Boot Outlet - Tupelo MS',       orders:106, rev:34201 },
+  { name:'Pinto Ranch - Houston TX',               orders:99,  rev:31783 },
+];
+
+const styles = [
+  { name:'OGS1105', orders:42, rev:3975 },
+  { name:'OGS1116', orders:35, rev:4535 },
+  { name:'OGS1106', orders:29, rev:4050 },
+  { name:'2327A',   orders:23, rev:2250 },
+  { name:'OGS3000', orders:23, rev:2135 },
+  { name:'108591',  orders:22, rev:6776 },
+  { name:'8650T',   orders:22, rev:4441 },
+  { name:'103857',  orders:21, rev:5939 },
+  { name:'8653T',   orders:20, rev:5651 },
+  { name:'8645T',   orders:17, rev:7201 },
+];
+
+const recent = [
+  { wo:'363106-882',   dt:'2026-03-19', by:'Ale Alegria',     cust:'Saddle Rags - Stephenville TX',         po:'Grape FQ',          style:'363106', sm:'Joe Martin',     ship:'2026-12-17', pri:'Standard', price:381,   done:true },
+  { wo:'363107-882',   dt:'2026-03-19', by:'Ale Alegria',     cust:'Saddle Rags - Stephenville TX',         po:'3 10 26 FILL',       style:'331355', sm:'Joe Martin',     ship:'2026-12-17', pri:'Standard', price:430,   done:true },
+  { wo:'AB-13268',     dt:'2026-03-19', by:'Galileo Campos',  cust:'Repairs Special Order - Mercedes TX',   po:'James Herring',      style:'OGS1107',sm:'—',              ship:'2026-05-18', pri:'Standard', price:150,   done:true },
+  { wo:'AB-13289',     dt:'2026-03-19', by:'Galileo Campos',  cust:'Repairs Special Order - Mercedes TX',   po:'Greg Lilley',        style:'S1089',  sm:'—',              ship:'2026-05-18', pri:'Standard', price:150,   done:true },
+  { wo:'BA-42896',     dt:'2026-03-19', by:'Galileo Campos',  cust:'Repairs Special Order - Mercedes TX',   po:'Bobby Hopper',       style:'323801', sm:'—',              ship:'2026-05-18', pri:'Standard', price:150,   done:true },
+  { wo:'363092-7010',  dt:'2026-03-18', by:'Ale Alegria',     cust:'Shoe And Boot Outlet - Tupelo MS',      po:'031626 Mermaid',     style:'363092', sm:'George Patton',  ship:'2026-12-16', pri:'Standard', price:395,   done:true },
+  { wo:'363093-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'340943', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:250,   done:true },
+  { wo:'363094-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'340332', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:415,   done:true },
+  { wo:'363095-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'340094', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:370,   done:true },
+  { wo:'363096-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'361502', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:385,   done:true },
+  { wo:'363097-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'334184', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:380,   done:true },
+  { wo:'363098-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'361507', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:262,   done:true },
+  { wo:'363099-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'320854', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:258,   done:true },
+  { wo:'363100-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'333366', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:405,   done:true },
+  { wo:'363101-125',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Blair's Western Wear - Marble Falls TX",po:'030526-FILL',        style:'335587', sm:'Carroll Crosby', ship:'2026-12-16', pri:'Standard', price:260,   done:true },
+  { wo:'363102-1581',  dt:'2026-03-18', by:'Ale Alegria',     cust:'Corral Western Wear - Aurora CO',       po:'8452',               style:'322033', sm:'Gerald Adame',   ship:'2026-12-16', pri:'Standard', price:240,   done:true },
+  { wo:'363103-529',   dt:'2026-03-18', by:'Ale Alegria',     cust:"Harry's - San Saba TX",                 po:'ANDE.MKUP3826',      style:'324416', sm:'Joe Martin',     ship:'2026-12-16', pri:'Standard', price:350,   done:true },
+  { wo:'363104-3280',  dt:'2026-03-18', by:'Ale Alegria',     cust:'Diamond T Outfitters - Mt Pleasant TX', po:'AB SASQUATCH PURP',  style:'363104', sm:'Carroll Crosby', ship:'2026-11-15', pri:'Standard', price:266,   done:true },
+  { wo:'363105-882',   dt:'2026-03-18', by:'Ale Alegria',     cust:'Saddle Rags - Stephenville TX',         po:'GRAPE FQ',           style:'363105', sm:'Joe Martin',     ship:'2026-12-16', pri:'Standard', price:368,   done:true },
+  { wo:'AB0019',       dt:'2026-03-18', by:'Galileo Campos',  cust:"Davis Tradin' Company - Harrisburg IL", po:'Eric Musgrove',      style:'337398', sm:'—',              ship:'2026-05-17', pri:'Standard', price:150,   done:true },
+];
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+const fmt  = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits:0, maximumFractionDigits:0 });
+const maxV = arr => Math.max(...arr);
+
+// ── MONTHLY CHART ─────────────────────────────────────────────────────────────
+new Chart(document.getElementById('monthlyChart'), {
+  data: {
+    labels: monthly.map(d => d.m),
+    datasets: [
+      {
+        type: 'bar',
+        label: 'Revenue ($)',
+        data: monthly.map(d => d.rev),
+        backgroundColor: 'rgba(49,130,206,0.35)',
+        borderColor: '#3182ce',
+        borderWidth: 1,
+        borderRadius: 4,
+        yAxisID: 'yRev',
+      },
+      {
+        type: 'line',
+        label: 'Orders',
+        data: monthly.map(d => d.orders),
+        borderColor: '#68d391',
+        backgroundColor: 'rgba(104,211,145,0.1)',
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: '#68d391',
+        tension: 0.3,
+        fill: false,
+        yAxisID: 'yOrd',
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#a0aec0', font: { size: 11 } } },
+      tooltip: {
+        callbacks: {
+          label: ctx => ctx.dataset.label === 'Revenue ($)'
+            ? ' Revenue: ' + fmt(ctx.parsed.y)
+            : ' Orders: ' + ctx.parsed.y
+        }
+      }
+    },
+    scales: {
+      x:    { ticks: { color:'#718096', font:{size:10} }, grid: { color:'#1e2433' } },
+      yRev: { position:'left',  ticks: { color:'#63b3ed', callback: v => '$'+v.toLocaleString(), font:{size:10} }, grid: { color:'#1e2433' } },
+      yOrd: { position:'right', ticks: { color:'#68d391', font:{size:10} }, grid: { drawOnChartArea: false } },
+    }
+  }
+});
+
+// ── SALESMEN CHART ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('salesmenChart'), {
+  type: 'bar',
+  data: {
+    labels: salesmen.map(s => s.name),
+    datasets: [{
+      label: 'Revenue',
+      data: salesmen.map(s => s.rev),
+      backgroundColor: [
+        '#3182ce','#38a169','#805ad5','#dd6b20','#2c7a7b',
+        '#c53030','#2b6cb0','#276749','#553c9a','#c05621'
+      ],
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ' ' + fmt(ctx.parsed.x) } }
+    },
+    scales: {
+      x: { ticks: { color:'#718096', callback: v => '$'+(v/1000).toFixed(0)+'k', font:{size:10} }, grid: { color:'#1e2433' } },
+      y: { ticks: { color:'#e2e8f0', font:{size:11} }, grid: { display: false } },
+    }
+  }
+});
+
+// ── CUSTOMERS TABLE ───────────────────────────────────────────────────────────
+const maxCustRev = maxV(customers.map(c => c.rev));
+document.getElementById('customersBody').innerHTML = customers.map((c, i) => `
+  <tr>
+    <td><span class="rank">${i+1}</span>${c.name}</td>
+    <td>${c.orders.toLocaleString()}</td>
+    <td>
+      <div class="bar-cell">
+        ${fmt(c.rev)}
+        <div class="mini-bar-bg"><div class="mini-bar" style="width:${(c.rev/maxCustRev*100).toFixed(1)}%"></div></div>
+      </div>
+    </td>
+  </tr>`).join('');
+
+// ── STYLES TABLE ──────────────────────────────────────────────────────────────
+const maxStyleRev = maxV(styles.map(s => s.rev));
+document.getElementById('stylesBody').innerHTML = styles.map((s, i) => `
+  <tr>
+    <td><span class="rank">${i+1}</span><strong>${s.name}</strong></td>
+    <td>${s.orders}</td>
+    <td>
+      <div class="bar-cell">
+        ${fmt(s.rev)}
+        <div class="mini-bar-bg"><div class="mini-bar" style="width:${(s.rev/maxStyleRev*100).toFixed(1)}%;background:linear-gradient(90deg,#805ad5,#b794f4)"></div></div>
+      </div>
+    </td>
+  </tr>`).join('');
+
+// ── RECENT ORDERS TABLE ───────────────────────────────────────────────────────
+document.getElementById('recentBody').innerHTML = recent.map(r => `
+  <tr>
+    <td><code style="color:#63b3ed;font-size:0.78rem">${r.wo}</code></td>
+    <td style="color:#718096">${r.dt}</td>
+    <td>${r.by}</td>
+    <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.cust}">${r.cust}</td>
+    <td style="color:#a0aec0">${r.po || '—'}</td>
+    <td><strong>${r.style}</strong></td>
+    <td style="color:#a0aec0">${r.sm}</td>
+    <td style="color:#718096">${r.ship}</td>
+    <td><span class="pill ${r.pri==='Rush'?'pill-yellow':'pill-green'}">${r.pri}</span></td>
+    <td style="color:#68d391;font-weight:600">${fmt(r.price)}</td>
+    <td><span class="pill ${r.done?'pill-green':'pill-red'}">${r.done?'Complete':'Open'}</span></td>
+  </tr>`).join('');
+</script>
+</body>
+</html>
